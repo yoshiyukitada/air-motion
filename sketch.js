@@ -6,8 +6,9 @@ let phase = "pause";
 let pauseTimer = 0;
 let pauseDuration = 240;
 
-let wind;
-let windFilter;
+let insectOsc;
+let insectFilter;
+let insectLfo;
 let soundStarted = false;
 
 const palette = [
@@ -25,7 +26,6 @@ function setup() {
   createCanvas(windowWidth, windowHeight);
   rectMode(CENTER);
   noStroke();
-
   createBars();
 }
 
@@ -43,7 +43,7 @@ function createBars() {
         angle: 0,
         color: random(palette),
         progress: 0,
-        duration: 720,
+        duration: 900,
         turns: 2,
         direction: 1
       });
@@ -61,7 +61,7 @@ function createBars() {
         angle: 0,
         color: random(palette),
         progress: 0,
-        duration: 720,
+        duration: 900,
         turns: 2,
         direction: 1
       });
@@ -72,21 +72,19 @@ function createBars() {
 function draw() {
   background("#F5F3EC");
 
-  // 常に同じ正方形の範囲に配置
   let size = min(width, height) * 0.88;
   let left = (width - size) / 2;
   let top = (height - size) / 2;
 
   updateMotion();
   drawComposition(left, top, size);
-  updateWind();
+  updateInsectSound();
 }
 
 function drawComposition(left, top, size) {
   for (let b of bars) {
     push();
 
-    // 棒の中心位置は動かさない
     translate(
       left + b.x * size,
       top + b.y * size
@@ -128,11 +126,9 @@ function updateMotion() {
       let amount;
 
       if (t <= split) {
-        // 回転
         let p = t / split;
         amount = smoothStep(p) * b.turns;
       } else {
-        // 減速して元の角度に戻る
         let p = (t - split) / (1 - split);
         amount = b.turns * (1 - smoothStep(p));
       }
@@ -165,14 +161,9 @@ function startGroup() {
 
   for (let b of activeBars) {
     b.progress = 0;
-
-    // ゆっくりした回転
-    b.duration = random([720, 840, 960, 1080]);
-
-    // 回転数にも変化
+    b.duration = random([840, 960, 1080, 1200]);
     b.turns = random([1.5, 2, 2.5, 3]);
     b.direction = random([-1, 1]);
-
     b.angle = 0;
   }
 
@@ -183,7 +174,6 @@ function startPause() {
   phase = "pause";
   pauseTimer = 0;
 
-  // 静止時間にも変化をつける
   pauseDuration = random([
     120, 180, 240, 360, 480, 600
   ]);
@@ -193,32 +183,42 @@ function smoothStep(t) {
   return t * t * (3 - 2 * t);
 }
 
-// 風の音を開始
+// 虫の声を開始
 function startSound() {
   if (soundStarted) return;
 
   userStartAudio();
 
-  wind = new p5.Noise("pink");
-  windFilter = new p5.LowPass();
+  // 高く澄んだ虫の声
+  insectOsc = new p5.Oscillator("sine");
+  insectFilter = new p5.LowPass();
+  insectLfo = new p5.Oscillator("sine");
 
-  wind.disconnect();
-  wind.connect(windFilter);
+  insectOsc.disconnect();
+  insectOsc.connect(insectFilter);
 
-  windFilter.freq(180);
-  windFilter.res(0.4);
+  insectFilter.freq(4800);
+  insectFilter.res(2);
 
-  wind.amp(0);
-  wind.start();
+  insectOsc.freq(4800);
+  insectOsc.amp(0);
+
+  // 細かな鳴き声の揺らぎ
+  insectLfo.freq(7);
+  insectLfo.amp(180);
+  insectLfo.start();
+
+  insectOsc.freq(insectLfo);
+  insectOsc.start();
 
   soundStarted = true;
 }
 
-// 回転に連動する風の強弱
-function updateWind() {
+// 動きに合わせて虫の声を変化
+function updateInsectSound() {
   if (!soundStarted) return;
 
-  let windPower = 0;
+  let power = 0;
 
   if (phase === "spin") {
     for (let b of activeBars) {
@@ -226,26 +226,28 @@ function updateWind() {
       let strength;
 
       if (t < 0.75) {
-        let p = t / 0.75;
-        strength = sin(p * PI);
+        strength = sin((t / 0.75) * PI);
       } else {
         let p = (t - 0.75) / 0.25;
         strength = 1 - smoothStep(p);
       }
 
-      windPower += strength;
+      power += strength;
     }
-
-    windPower = constrain(windPower / 4, 0, 1);
   }
 
-  // 風量
-  let volume = 0.002 + windPower * 0.025;
-  wind.amp(volume, 0.8);
+  power = constrain(power / 4, 0, 1);
 
-  // 風の音の高さ
-  let frequency = 180 + windPower * 650;
-  windFilter.freq(frequency, 1.0);
+  // 音量の強弱
+  let volume = 0.006 + power * 0.018;
+  insectOsc.amp(volume, 1.2);
+
+  // 音の高さの変化
+  let frequency = 4300 + power * 800;
+  insectFilter.freq(frequency, 1.0);
+
+  // 回転中は鳴き声の細かさも少し変える
+  insectLfo.freq(5 + power * 7);
 }
 
 function mousePressed() {
