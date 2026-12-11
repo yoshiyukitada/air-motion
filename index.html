@@ -1,30 +1,69 @@
 
-<!DOCTYPE html>
-<html lang="ja">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>AIR / MOTION</title>
+let insectOsc;
+let insectFilter;
+let insectLfo;
+let insectEnv;
+let soundStarted = false;
 
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/addons/p5.sound.min.js"></script>
-  <script src="sketch.js"></script>
+function startSound() {
+  if (soundStarted) return;
 
-  <style>
-    html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background: #F5F3EC;
+  userStartAudio();
+
+  // 虫の声の基本音
+  insectOsc = new p5.Oscillator("sine");
+  insectFilter = new p5.LowPass();
+  insectLfo = new p5.Oscillator("sine");
+
+  insectOsc.disconnect();
+  insectOsc.connect(insectFilter);
+
+  insectFilter.freq(3200);
+  insectFilter.res(2);
+
+  insectOsc.freq(4800);
+  insectOsc.amp(0);
+
+  // 小さな揺らぎ
+  insectLfo.freq(7);
+  insectLfo.amp(180);
+  insectLfo.start();
+
+  insectOsc.freq(insectLfo);
+
+  insectOsc.start();
+
+  soundStarted = true;
+}
+
+function updateWind() {
+  if (!soundStarted) return;
+
+  let power = 0;
+
+  if (phase === "spin") {
+    for (let b of activeBars) {
+      let t = constrain(b.progress, 0, 1);
+      let strength;
+
+      if (t < 0.75) {
+        strength = sin((t / 0.75) * PI);
+      } else {
+        let p = (t - 0.75) / 0.25;
+        strength = 1 - smoothStep(p);
+      }
+
+      power += strength;
     }
+  }
 
-    canvas {
-      display: block;
-    }
-  </style>
-</head>
-<body>
-</body>
-</html>
+  power = constrain(power / 4, 0, 1);
+
+  // 虫の声の強弱
+  let volume = 0.008 + power * 0.025;
+  insectOsc.amp(volume, 1.2);
+
+  // 回転に合わせて鳴き声の高さも少し変える
+  let frequency = 4600 + power * 900;
+  insectFilter.freq(frequency, 1.0);
+}
