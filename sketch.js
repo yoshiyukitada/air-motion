@@ -11,6 +11,8 @@ let insectFilter;
 let insectLfo;
 let soundStarted = false;
 
+const BG = "#F5F3EC";
+
 const palette = [
   "#F4D64A",
   "#6CC6D0",
@@ -24,15 +26,18 @@ const palette = [
 
 function setup() {
   createCanvas(windowWidth, windowHeight);
+  pixelDensity(1);
   rectMode(CENTER);
   noStroke();
+
   createBars();
+  startPause();
 }
 
 function createBars() {
   bars = [];
 
-  // 縦棒：3列 × 4段
+  // 縦棒 3列 × 4段
   for (let row = 0; row < 4; row++) {
     for (let col = 0; col < 3; col++) {
       bars.push({
@@ -41,7 +46,7 @@ function createBars() {
         w: 0.022,
         h: 0.135,
         angle: 0,
-        color: random(palette),
+        color: palette[(row * 3 + col) % palette.length],
         progress: 0,
         duration: 900,
         turns: 2,
@@ -50,7 +55,7 @@ function createBars() {
     }
   }
 
-  // 横棒：4列 × 3段
+  // 横棒 4列 × 3段
   for (let row = 0; row < 3; row++) {
     for (let col = 0; col < 4; col++) {
       bars.push({
@@ -59,7 +64,7 @@ function createBars() {
         w: 0.135,
         h: 0.022,
         angle: 0,
-        color: random(palette),
+        color: palette[(row * 4 + col + 3) % palette.length],
         progress: 0,
         duration: 900,
         turns: 2,
@@ -70,9 +75,11 @@ function createBars() {
 }
 
 function draw() {
-  background("#F5F3EC");
+  background(BG);
 
-  let size = min(width, height) * 0.88;
+  // 画面の中央に縦長の構成を配置
+  let size = min(width * 0.94, height * 0.88);
+
   let left = (width - size) / 2;
   let top = (height - size) / 2;
 
@@ -93,6 +100,7 @@ function drawComposition(left, top, size) {
     rotate(b.angle);
 
     fill(b.color);
+
     rect(
       0,
       0,
@@ -111,6 +119,7 @@ function updateMotion() {
     if (pauseTimer >= pauseDuration) {
       startGroup();
     }
+
     return;
   }
 
@@ -121,8 +130,7 @@ function updateMotion() {
       b.progress += 1 / b.duration;
 
       let t = constrain(b.progress, 0, 1);
-      const split = 0.75;
-
+      let split = 0.75;
       let amount;
 
       if (t <= split) {
@@ -143,10 +151,6 @@ function updateMotion() {
     }
 
     if (finished) {
-      for (let b of bars) {
-        b.angle = 0;
-      }
-
       activeBars = [];
       startPause();
     }
@@ -161,7 +165,7 @@ function startGroup() {
 
   for (let b of activeBars) {
     b.progress = 0;
-    b.duration = random([840, 960, 1080, 1200]);
+    b.duration = random([900, 1050, 1200, 1350]);
     b.turns = random([1.5, 2, 2.5, 3]);
     b.direction = random([-1, 1]);
     b.angle = 0;
@@ -183,13 +187,12 @@ function smoothStep(t) {
   return t * t * (3 - 2 * t);
 }
 
-// 虫の声を開始
+// 音声の初期化
 function startSound() {
   if (soundStarted) return;
 
   userStartAudio();
 
-  // 高く澄んだ虫の声
   insectOsc = new p5.Oscillator("sine");
   insectFilter = new p5.LowPass();
   insectLfo = new p5.Oscillator("sine");
@@ -197,13 +200,12 @@ function startSound() {
   insectOsc.disconnect();
   insectOsc.connect(insectFilter);
 
-  insectFilter.freq(4800);
+  insectFilter.freq(4500);
   insectFilter.res(2);
 
   insectOsc.freq(4800);
   insectOsc.amp(0);
 
-  // 細かな鳴き声の揺らぎ
   insectLfo.freq(7);
   insectLfo.amp(180);
   insectLfo.start();
@@ -214,7 +216,6 @@ function startSound() {
   soundStarted = true;
 }
 
-// 動きに合わせて虫の声を変化
 function updateInsectSound() {
   if (!soundStarted) return;
 
@@ -238,25 +239,19 @@ function updateInsectSound() {
 
   power = constrain(power / 4, 0, 1);
 
-  // 音量の強弱
-  let volume = 0.006 + power * 0.018;
-  insectOsc.amp(volume, 1.2);
-
-  // 音の高さの変化
-  let frequency = 4300 + power * 800;
-  insectFilter.freq(frequency, 1.0);
-
-  // 回転中は鳴き声の細かさも少し変える
+  insectOsc.amp(0.004 + power * 0.018, 1.2);
+  insectFilter.freq(4200 + power * 900, 1.0);
   insectLfo.freq(5 + power * 7);
+}
+
+// iPhone・スマホ対応
+function touchStarted() {
+  startSound();
+  return false;
 }
 
 function mousePressed() {
   startSound();
-}
-
-function touchStarted() {
-  startSound();
-  return false;
 }
 
 function windowResized() {
